@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>得点発表 — SBQ2026 HumanoidQuest</title>
+<style>
+  :root{
+    --bg:#070b14; --txt:#eaf1ff; --dim:#8094bd; --gold:#ffd24a;
+    --d:#37e0f0; --e:#ff9152; --track:#101a30; --good:#5fe08a;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{margin:0; background:radial-gradient(1300px 800px at 50% -15%,#13203c,var(--bg));
+    color:var(--txt); font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+    overflow:hidden;}
+  #cf{position:fixed; inset:0; pointer-events:none; z-index:50;}
+  .wrap{height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative;}
+  .topbar{position:fixed; top:18px; left:0; right:0; display:flex; justify-content:space-between;
+    padding:0 26px; color:var(--dim); font-size:15px; letter-spacing:.05em;}
+  .school{font-size:clamp(34px,6vw,68px); font-weight:900; margin:0; text-align:center; line-height:1.05;}
+  .song{color:var(--dim); font-size:clamp(15px,2.2vw,24px); margin:10px 0 26px; text-align:center;}
+  .track-badge{font-size:13px; border:1px solid var(--track); color:var(--dim);
+    padding:2px 12px; border-radius:999px; margin-left:12px; vertical-align:middle;}
+
+  /* 中央ゲージ */
+  .stage{position:relative; width:min(46vh,420px); height:min(46vh,420px); display:flex;
+    align-items:center; justify-content:center;}
+  .gauge{position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(var(--ac,var(--d)) calc(var(--p,0)*1%), var(--track) 0);
+    -webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 22px),#000 calc(100% - 21px));
+            mask:radial-gradient(farthest-side,#0000 calc(100% - 22px),#000 calc(100% - 21px));
+    transition:filter .2s;}
+  .gauge.live{filter:drop-shadow(0 0 18px var(--ac));}
+  .readout{position:relative; text-align:center;}
+  .metric-label{color:var(--dim); font-size:clamp(13px,1.8vw,18px); letter-spacing:.18em;}
+  .num{font-weight:900; font-variant-numeric:tabular-nums; line-height:1;
+    font-size:clamp(64px,13vw,150px); color:var(--ac,var(--txt));
+    text-shadow:0 0 40px color-mix(in srgb, var(--ac,#fff) 40%, transparent);}
+  .num.shake{animation:shake .09s linear infinite;}
+  @keyframes shake{0%{transform:translate(0,0)}25%{transform:translate(-2px,1px)}
+    50%{transform:translate(2px,-1px)}75%{transform:translate(-1px,-1px)}100%{transform:translate(1px,1px)}}
+  .denom{color:var(--dim); font-size:clamp(16px,2.4vw,26px); margin-top:4px;}
+
+  /* D/E スタック表示 */
+  .stack{display:flex; gap:clamp(14px,3vw,42px); margin-top:30px; min-height:88px;}
+  .chip{opacity:.25; transition:opacity .4s, transform .4s; transform:translateY(10px);
+    text-align:center; min-width:140px;}
+  .chip.on{opacity:1; transform:none;}
+  .chip .cl{font-size:14px; color:var(--dim); letter-spacing:.1em;}
+  .chip .cv{font-size:clamp(30px,5vw,52px); font-weight:800; font-variant-numeric:tabular-nums;}
+  .chip.dC .cv{color:var(--d);} .chip.eC .cv{color:var(--e);}
+  .plus{align-self:center; font-size:34px; color:var(--dim); opacity:.4;}
+  .plus.on{opacity:1;}
+
+  .rank{position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) rotate(-12deg) scale(0);
+    border:6px solid var(--gold); color:var(--gold); border-radius:18px; padding:10px 30px;
+    font-size:clamp(40px,8vw,96px); font-weight:900; letter-spacing:.04em; z-index:40;
+    text-shadow:0 0 30px rgba(255,210,74,.5); box-shadow:0 0 50px rgba(255,210,74,.25);
+    background:rgba(7,11,20,.55); white-space:nowrap;}
+  .rank.show{animation:stamp .5s cubic-bezier(.2,1.4,.4,1) forwards;}
+  @keyframes stamp{0%{transform:translate(-50%,-50%) rotate(-12deg) scale(2.4); opacity:0;}
+    60%{opacity:1;} 100%{transform:translate(-50%,-50%) rotate(-12deg) scale(1); opacity:1;}}
+
+  .cue{position:fixed; bottom:64px; left:0; right:0; text-align:center; color:var(--txt);
+    font-size:clamp(16px,2.4vw,24px); font-weight:700; opacity:.9;}
+  .cue .key{border:1px solid var(--dim); border-radius:8px; padding:2px 12px; color:var(--dim); font-weight:600;}
+  .cue.pulse{animation:pulse 1.1s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:.45;}50%{opacity:1;}}
+  .help{position:fixed; bottom:22px; left:0; right:0; text-align:center; color:var(--dim); font-size:13px;}
+  .empty{color:var(--dim); font-size:22px;}
+</style>
+</head>
+<body>
+<canvas id="cf"></canvas>
+<div class="topbar"><span id="counter"></span><span id="mute">🔊 音 ON (M)</span></div>
+
+<div class="wrap" id="wrap">
+  <div class="empty" id="empty">スコアを読み込み中…</div>
+  <div id="card" style="display:none; flex-direction:column; align-items:center;">
+    <h1 class="school" id="school"></h1>
+    <div class="song" id="song"></div>
+    <div class="stage">
+      <div class="gauge" id="gauge"></div>
+      <div class="readout">
+        <div class="metric-label" id="mlabel">READY</div>
+        <div class="num" id="num">0.00</div>
+        <div class="denom" id="denom"></div>
+      </div>
+      <div class="rank" id="rank"></div>
+    </div>
+    <div class="stack">
+      <div class="chip dC" id="chipD"><div class="cl">技術点 D ・ センサ</div><div class="cv" id="cvD">–</div></div>
+      <div class="plus" id="plus">+</div>
+      <div class="chip eC" id="chipE"><div class="cl">演技点 E ・ 審査員</div><div class="cv" id="cvE">–</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="cue pulse" id="cue"></div>
+<div class="help">→ / Space: 進行　　←: 前のチーム　　M: 音ON/OFF　　R: 最新データ取得</div>
+
+<script>
+// ===== データ =====
+let scores = [], order = [], idx = 0, stage = 0, animating = false, muted = false;
+let rankOf = {}; // team_id -> 全体順位
+
+async function fetchScores(){
+  try{
+    const r = await fetch('/api/scores'); const data = await r.json();
+    scores = data;                                   // 総合降順(順位つき)
+    rankOf = {}; data.forEach(s => rankOf[s.team_id] = s.rank);
+    order = data.slice().sort((a,b)=> (a.team_id>b.team_id?1:-1)); // 発表順=ID昇順
+  }catch(e){ scores=[]; order=[]; }
+}
+
+// ===== 効果音 (WebAudio・素材不要) =====
+let ac=null;
+function audio(){ if(!ac){ try{ ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return ac; }
+let riser=null, riserGain=null;
+function startRiser(){
+  if(muted) return; const a=audio(); if(!a) return;
+  riser=a.createOscillator(); riserGain=a.createGain();
+  riser.type='sawtooth'; riser.frequency.value=180;
+  riserGain.gain.value=0.0; riser.connect(riserGain); riserGain.connect(a.destination);
+  riserGain.gain.linearRampToValueAtTime(0.06, a.currentTime+0.05);
+  riser.start();
+}
+function updateRiser(frac){ if(riser&&ac){ riser.frequency.setTargetAtTime(180+frac*1100, ac.currentTime, 0.02); } }
+function stopRiser(){ if(riser&&ac){ riserGain.gain.linearRampToValueAtTime(0, ac.currentTime+0.08);
+  riser.stop(ac.currentTime+0.12); riser=null; } }
+function tick(){ if(muted) return; const a=audio(); if(!a) return;
+  const o=a.createOscillator(),g=a.createGain(); o.type='square'; o.frequency.value=1200;
+  g.gain.value=0.04; o.connect(g); g.connect(a.destination); o.start();
+  g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.05); o.stop(a.currentTime+0.06); }
+function fanfare(){ if(muted) return; const a=audio(); if(!a) return;
+  [0,4,7,12].forEach((semi,i)=>{ const o=a.createOscillator(),g=a.createGain();
+    o.type='triangle'; o.frequency.value=440*Math.pow(2,semi/12);
+    const t=a.currentTime+i*0.07; g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.16,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+0.55); }); }
+
+// ===== カウントアップ(終盤で減速し、最後にタメてから跳ねる)=====
+function easeOut(t){ return 1-Math.pow(1-t,3); }
+function countUp(el, to, max, dur, accent){
+  return new Promise(res=>{
+    animating=true; startRiser();
+    const numEl=el; numEl.classList.add('shake');
+    const gauge=document.getElementById('gauge');
+    const t0=performance.now(); let lastTick=0;
+    // 終盤で一瞬止める「タメ」位置
+    const holdAt = to>0 ? 0.82 : 1.0;
+    function frame(now){
+      let p=Math.min(1,(now-t0)/dur);
+      let e=easeOut(p);
+      // 80%付近で軽く足踏み(タメ)→残りを一気に
+      if(e>holdAt && e<0.999){ e = holdAt + (e-holdAt)*0.55; }
+      let val=to*e;
+      numEl.textContent=val.toFixed(2);
+      const frac=max? (val/max):0;
+      gauge.style.setProperty('--p', (frac*100).toFixed(1));
+      updateRiser(p);
+      if(now-lastTick>55){ tick(); lastTick=now; }
+      if(p<1){ requestAnimationFrame(frame); }
+      else{
+        numEl.textContent=to.toFixed(2);
+        gauge.style.setProperty('--p',(max?to/max*100:0).toFixed(1));
+        numEl.classList.remove('shake');
+        stopRiser();
+        if(accent){ fanfare(); burst(); }
+        else { tick(); }
+        animating=false; res();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+// ===== 紙吹雪 =====
+const cf=document.getElementById('cf'); const ctx=cf.getContext('2d');
+let parts=[]; function resize(){ cf.width=innerWidth; cf.height=innerHeight; } resize(); addEventListener('resize',resize);
+function burst(){ const cols=['#ffd24a','#37e0f0','#ff9152','#5fe08a','#ffffff'];
+  for(let i=0;i<180;i++){ parts.push({x:innerWidth/2+(Math.random()-.5)*200, y:innerHeight*0.42,
+    vx:(Math.random()-.5)*14, vy:-Math.random()*14-4, g:0.35+Math.random()*0.2,
+    s:5+Math.random()*7, c:cols[i%cols.length], r:Math.random()*6, vr:(Math.random()-.5)*.4}); } }
+function loop(){ ctx.clearRect(0,0,cf.width,cf.height);
+  parts.forEach(p=>{ p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c;
+    ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.5); ctx.restore(); });
+  parts=parts.filter(p=>p.y<cf.height+40); requestAnimationFrame(loop); } loop();
+
+// ===== 画面描画 =====
+function setGauge(color){ const g=document.getElementById('gauge');
+  document.documentElement.style.setProperty('--ac',color); g.classList.add('live'); }
+function resetCard(){
+  document.getElementById('gauge').style.setProperty('--p',0);
+  document.getElementById('gauge').classList.remove('live');
+  document.getElementById('num').textContent='0.00';
+  document.getElementById('denom').textContent='';
+  document.getElementById('mlabel').textContent='READY';
+  document.documentElement.style.setProperty('--ac','var(--d)');
+  ['chipD','chipE'].forEach(id=>document.getElementById(id).classList.remove('on'));
+  document.getElementById('plus').classList.remove('on');
+  document.getElementById('cvD').textContent='–'; document.getElementById('cvE').textContent='–';
+  const rk=document.getElementById('rank'); rk.classList.remove('show'); rk.textContent='';
+}
+function showTeam(){
+  const empty=document.getElementById('empty'), card=document.getElementById('card');
+  if(!order.length){ empty.style.display='block'; card.style.display='none';
+    document.getElementById('counter').textContent=''; document.getElementById('cue').textContent='スコアがまだありません'; return; }
+  empty.style.display='none'; card.style.display='flex';
+  const s=order[idx];
+  document.getElementById('counter').textContent=`発表 ${idx+1} / ${order.length}`;
+  document.getElementById('school').innerHTML=`${s.school}<span class="track-badge">${s.track}</span>`;
+  document.getElementById('song').textContent=`『${s.song_title}』 ・ ${s.team_id}`;
+  resetCard();
+  setCue(`<span class="key">Space</span> で 技術点 D を解析`);
+}
+function setCue(html, pulse=true){ const c=document.getElementById('cue'); c.innerHTML=html;
+  c.classList.toggle('pulse',pulse); }
+
+// ===== 進行 =====
+async function advance(){
+  if(animating || !order.length) return;
+  const s=order[idx];
+  if(stage===0){              // 技術点 D
+    stage=1; setGauge(getCss('--d')); document.getElementById('mlabel').textContent='技術点 D ・ センサ解析';
+    document.getElementById('denom').textContent='/ 10';
+    setCue('解析中…',false);
+    await countUp(document.getElementById('num'), s.d.d_score, 10, 2600, false);
+    document.getElementById('cvD').textContent=s.d.d_score.toFixed(2);
+    document.getElementById('chipD').classList.add('on');
+    setCue(`<span class="key">Space</span> で 演技点 E を集計`);
+  } else if(stage===1){       // 演技点 E
+    stage=2; resetGaugeForNext(getCss('--e')); document.getElementById('mlabel').textContent='演技点 E ・ 審査員集計';
+    document.getElementById('denom').textContent='/ 10';
+    setCue('集計中…',false);
+    await countUp(document.getElementById('num'), s.e.e_score, 10, 2400, false);
+    document.getElementById('cvE').textContent=s.e.e_score.toFixed(2);
+    document.getElementById('chipE').classList.add('on'); document.getElementById('plus').classList.add('on');
+    setCue(`<span class="key">Space</span> で 総合 TOTAL ─ 上がれー!`);
+  } else if(stage===2){       // 総合 TOTAL(最大の見せ場)
+    stage=3; resetGaugeForNext(getCss('--gold')); document.getElementById('mlabel').textContent='T O T A L';
+    document.getElementById('denom').textContent='/ 20';
+    setCue('',false);
+    await countUp(document.getElementById('num'), s.total, 20, 4200, true);
+    const rk=document.getElementById('rank');
+    rk.textContent=`暫定 ${rankOf[s.team_id]} 位`; rk.classList.add('show');
+    setCue(idx<order.length-1 ? `<span class="key">Space</span> で 次のチーム` : `全チーム発表完了!　<span class="key">R</span>で更新`);
+  } else {                    // 次チーム
+    if(idx<order.length-1){ idx++; stage=0; showTeam(); }
+  }
+}
+function resetGaugeForNext(color){
+  document.getElementById('gauge').style.setProperty('--p',0);
+  document.getElementById('num').textContent='0.00';
+  setGauge(color);
+}
+function getCss(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+// ===== 入力 =====
+addEventListener('keydown', async (e)=>{
+  if(e.key===' '||e.key==='ArrowRight'){ e.preventDefault(); audio(); advance(); }
+  else if(e.key==='ArrowLeft'){ if(!animating && idx>0){ idx--; stage=0; showTeam(); } }
+  else if(e.key==='r'||e.key==='R'){ await fetchScores(); idx=Math.min(idx,Math.max(0,order.length-1)); stage=0; showTeam(); }
+  else if(e.key==='m'||e.key==='M'){ muted=!muted; document.getElementById('mute').textContent= muted?'🔇 音 OFF (M)':'🔊 音 ON (M)'; }
+});
+
+(async ()=>{ await fetchScores(); showTeam(); })();
+</script>
+</body>
+</html>

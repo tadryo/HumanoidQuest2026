@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+.ipynb_checkpoints/
+# 大会運用で生成される成果物 (サンプルはコミットしてよい)
+/display/scores/*.json
+!/display/scores/.gitkeep

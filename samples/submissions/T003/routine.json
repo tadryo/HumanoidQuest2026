@@ -1,0 +1,68 @@
+{
+  "team": {
+    "team_id": "T003",
+    "school": "港工業高校",
+    "members": [
+      "生徒A",
+      "生徒B"
+    ],
+    "track": "matsu"
+  },
+  "song": {
+    "title": "Breakdown",
+    "artist": "",
+    "bpm": 140,
+    "beat_offset_sec": 0.0,
+    "duration_sec": 28.0
+  },
+  "moves": [
+    {
+      "start_beat": 0,
+      "duration_beats": 4,
+      "primitive": "pose",
+      "params": {}
+    },
+    {
+      "start_beat": 4,
+      "duration_beats": 8,
+      "primitive": "walk",
+      "params": {
+        "vx": 0.5
+      }
+    },
+    {
+      "start_beat": 12,
+      "duration_beats": 4,
+      "primitive": "side_step",
+      "params": {
+        "vy": 0.4
+      }
+    },
+    {
+      "start_beat": 16,
+      "duration_beats": 4,
+      "primitive": "arc_walk",
+      "params": {
+        "vx": 0.4,
+        "wz": 0.4
+      }
+    },
+    {
+      "start_beat": 20,
+      "duration_beats": 4,
+      "primitive": "turn",
+      "params": {
+        "wz": 1.0
+      }
+    },
+    {
+      "start_beat": 24,
+      "duration_beats": 4,
+      "primitive": "spin",
+      "params": {
+        "wz": 1.5
+      }
+    }
+  ],
+  "schema_version": "1.0"
+}

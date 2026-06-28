@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SBQ2026 HumanoidQuest — ライブスコア</title>
+<style>
+  :root {
+    --bg: #0b0f1a; --panel: #131a2b; --line: #25304a;
+    --txt: #e8eefc; --dim: #8b9bc0; --gold: #ffcf4d;
+    --d: #4dd0e1;   /* 技術点(青) */ --e: #ff8a65; /* 演技点(橙) */
+    --good: #66bb6a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #16203a, var(--bg));
+    color: var(--txt); font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+    min-height: 100vh; padding: 32px 28px;
+  }
+  header { display: flex; align-items: baseline; gap: 18px; margin-bottom: 22px; }
+  h1 { font-size: 30px; margin: 0; letter-spacing: .04em; }
+  .sub { color: var(--dim); font-size: 15px; }
+  .legend { margin-left: auto; font-size: 14px; color: var(--dim); display: flex; gap: 18px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { color: var(--dim); font-weight: 600; font-size: 14px; text-align: left;
+             padding: 0 14px 10px; border-bottom: 1px solid var(--line); }
+  tbody tr { background: var(--panel); }
+  tbody td { padding: 16px 14px; border-bottom: 6px solid var(--bg); vertical-align: middle; }
+  tbody tr:first-child td { background: linear-gradient(90deg, #1c2440, #131a2b); }
+  .rank { font-size: 30px; font-weight: 800; width: 64px; text-align: center; color: var(--dim); }
+  tr:first-child .rank { color: var(--gold); }
+  .school { font-size: 22px; font-weight: 700; }
+  .song { color: var(--dim); font-size: 14px; margin-top: 2px; }
+  .track { font-size: 11px; color: var(--dim); border: 1px solid var(--line);
+           padding: 1px 7px; border-radius: 999px; margin-left: 8px; }
+  .bars { width: 320px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 12px; }
+  .bar-lab { width: 64px; color: var(--dim); }
+  .bar-track { flex: 1; height: 10px; background: #0c1322; border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; }
+  .bar-val { width: 56px; text-align: right; color: var(--txt); font-variant-numeric: tabular-nums; }
+  .ded { color: #ff7a7a; font-size: 12px; margin-top: 4px; }
+  .total { font-size: 40px; font-weight: 800; text-align: right; width: 150px;
+           font-variant-numeric: tabular-nums; }
+  .total small { font-size: 16px; color: var(--dim); font-weight: 500; }
+  .de { display: flex; gap: 16px; justify-content: flex-end; font-size: 13px; color: var(--dim); }
+  .de b { color: var(--txt); font-weight: 700; }
+  .empty { text-align: center; color: var(--dim); padding: 80px; font-size: 18px; }
+  footer { margin-top: 18px; color: var(--dim); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🤖 SBQ2026 HumanoidQuest</h1>
+    <span class="sub">G1 ダンス競技 — ライブスコア</span>
+    <div class="legend">
+      <span class="chip"><span class="dot" style="background:var(--d)"></span>技術点 D(センサ自動・客観)</span>
+      <span class="chip"><span class="dot" style="background:var(--e)"></span>演技点 E(審査員)</span>
+    </div>
+  </header>
+  <table>
+    <thead>
+      <tr><th class="rank">順位</th><th>チーム</th><th>D 得点の内訳</th><th>D / E</th><th style="text-align:right">総合</th></tr>
+    </thead>
+    <tbody id="rows"><tr><td colspan="5" class="empty">スコアを待っています…</td></tr></tbody>
+  </table>
+  <footer>3 秒ごとに自動更新 — <span id="ts"></span></footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+function bar(lab, val, max, color) {
+  const pct = Math.max(0, Math.min(100, val / max * 100));
+  return `<div class="bar-row"><span class="bar-lab">${lab}</span>
+    <span class="bar-track"><span class="bar-fill" style="width:${pct}%;background:${color}"></span></span>
+    <span class="bar-val">${val.toFixed(2)}/${max}</span></div>`;
+}
+function row(s) {
+  const d = s.d, e = s.e;
+  const ded = (d.deductions && d.deductions.length)
+    ? `<div class="ded">⚠ ${d.deductions.join(' / ')}</div>` : '';
+  return `<tr>
+    <td class="rank">${s.rank}</td>
+    <td>
+      <div class="school">${s.school}<span class="track">${s.track}</span></div>
+      <div class="song">『${s.song_title}』 ・ ${s.team_id}</div>
+    </td>
+    <td class="bars">
+      ${bar('難度', d.difficulty_points, 5, 'var(--d)')}
+      ${bar('ビート同期', d.beat_sync_points, 3, 'var(--d)')}
+      ${bar('安定性', d.stability_points, 2, 'var(--d)')}
+      ${ded}
+    </td>
+    <td><div class="de"><span>D <b>${d.d_score.toFixed(2)}</b></span><span>E <b>${e.e_score.toFixed(2)}</b></span></div></td>
+    <td class="total">${s.total.toFixed(2)}<small> /20</small></td>
+  </tr>`;
+}
+async function refresh() {
+  try {
+    const r = await fetch('/api/scores'); const data = await r.json();
+    const tb = $('#rows');
+    tb.innerHTML = data.length
+      ? data.map(row).join('')
+      : '<tr><td colspan="5" class="empty">スコアを待っています…</td></tr>';
+    $('#ts').textContent = new Date().toLocaleTimeString('ja-JP');
+  } catch (e) { /* サーバ未起動などは無視して次回再試行 */ }
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
